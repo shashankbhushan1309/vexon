@@ -82,3 +82,54 @@
             width: 100%;
             height: 100%;
             background: linear-gradient(45deg, #fff 0%, #86868b 100%);
+              // Check password
+    const isValidPassword = await bcrypt.compare(password, user.password_hash)
+    if (!isValidPassword) {
+      console.log("Invalid password for:", email)
+      return NextResponse.json({ error: "Invalid email or password" }, { status: 401 })
+    }
+
+    // Update last login
+    const { error: updateError } = await supabase
+      .from("users")
+      .update({ last_login: new Date().toISOString() })
+      .eq("id", user.id)
+
+    if (updateError) {
+      console.error("Error updating last login:", updateError)
+    }
+
+    // Generate JWT token
+    const token = jwt.sign(
+      {
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+      },
+      JWT_SECRET,
+      { expiresIn: "7d" },
+    )
+
+    console.log("Login successful for:", email)
+
+    return NextResponse.json({
+      access_token: token,
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.first_name,
+        lastName: user.last_name,
+        role: user.role,
+      },
+    })
+  } catch (error) {
+    console.error("Login error:", error)
+    return NextResponse.json(
+      {
+        error: "Internal server error",
+        details: error.message,
+      },
+      { status: 500 },
+    )
+  }
+}
